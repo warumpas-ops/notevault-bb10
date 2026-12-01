@@ -400,7 +400,6 @@ public class TaskEditorActivity extends Activity {
             ArrowView arrowView = (ArrowView) convertView.findViewById(R.id.arrowView);
             TextView tvDetails = (TextView) convertView.findViewById(R.id.tvTaskDetails);
             final EditText etDetails = (EditText) convertView.findViewById(R.id.etTaskDetails);
-            Button btnSaveDetails = (Button) convertView.findViewById(R.id.btnSaveTaskDetails);
 
             tv.setText(item.text);
             btnDel.setTextColor(p.textSecondary);
@@ -416,13 +415,10 @@ public class TaskEditorActivity extends Activity {
                 arrowView.setArrowColor(p.textSecondary);
                 tvDetails.setVisibility(View.GONE);
                 etDetails.setVisibility(View.VISIBLE);
-                btnSaveDetails.setVisibility(View.VISIBLE);
 
                 etDetails.setBackgroundDrawable(ThemeManager.createBox(p.inputBg, p.btnBorder, 4));
                 etDetails.setTextColor(p.textPrimary);
                 etDetails.setHintTextColor(p.textSecondary);
-                btnSaveDetails.setBackgroundDrawable(ThemeManager.createBox(p.btnBg, p.btnBorder, 4));
-                btnSaveDetails.setTextColor(p.textPrimary);
 
                 if (!etDetails.hasFocus()) {
                     etDetails.setText(item.details == null ? "" : item.details);
@@ -441,7 +437,7 @@ public class TaskEditorActivity extends Activity {
                     @Override
                     public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
                         if (actionId == EditorInfo.IME_ACTION_DONE ||
-                            (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                            (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER))) {
                             commitDetails(item, position, etDetails);
                             return true;
                         }
@@ -449,10 +445,15 @@ public class TaskEditorActivity extends Activity {
                     }
                 });
 
-                btnSaveDetails.setOnClickListener(new View.OnClickListener() {
+                etDetails.setOnKeyListener(new View.OnKeyListener() {
                     @Override
-                    public void onClick(View v) {
-                        commitDetails(item, position, etDetails);
+                    public boolean onKey(View v, int keyCode, KeyEvent event) {
+                        if (event.getAction() == KeyEvent.ACTION_DOWN &&
+                            (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                            commitDetails(item, position, etDetails);
+                            return true;
+                        }
+                        return false;
                     }
                 });
             } else if (expandedPosition == position && hasDetails) {
@@ -462,7 +463,6 @@ public class TaskEditorActivity extends Activity {
                 tvDetails.setText(item.details);
                 tvDetails.setTextColor(p.textSecondary);
                 etDetails.setVisibility(View.GONE);
-                btnSaveDetails.setVisibility(View.GONE);
 
                 tvDetails.setOnClickListener(new View.OnClickListener() {
                     @Override
