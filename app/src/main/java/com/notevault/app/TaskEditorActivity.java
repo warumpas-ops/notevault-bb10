@@ -7,6 +7,7 @@ import android.content.DialogInterface;
 import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -349,6 +350,13 @@ public class TaskEditorActivity extends Activity {
     }
 
     private class TaskAdapter extends BaseAdapter {
+        private int expandedPosition = -1;
+        private int editingPosition = -1;
+        private long lastTapTime = 0;
+        private int lastTapPosition = -1;
+        private final Handler tapHandler = new Handler();
+        private Runnable pendingTapRunnable = null;
+
         @Override
         public int getCount() {
             return note.tasks != null ? note.tasks.size() : 0;
@@ -362,6 +370,16 @@ public class TaskEditorActivity extends Activity {
         @Override
         public long getItemId(int position) {
             return position;
+        }
+
+        private void commitDetails(final TaskItem item, final int position, final EditText et) {
+            item.details = et.getText().toString().trim();
+            editingPosition = -1;
+            expandedPosition = item.details.isEmpty() ? -1 : position;
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(et.getWindowToken(), 0);
+            notifyDataSetChanged();
+            save();
         }
 
         @Override
@@ -378,6 +396,12 @@ public class TaskEditorActivity extends Activity {
             final TextView tv = (TextView) convertView.findViewById(R.id.tvTaskText);
             Button btnDel = (Button) convertView.findViewById(R.id.btnDeleteTask);
 
+            LinearLayout layoutDetails = (LinearLayout) convertView.findViewById(R.id.layoutTaskDetails);
+            ArrowView arrowView = (ArrowView) convertView.findViewById(R.id.arrowView);
+            TextView tvDetails = (TextView) convertView.findViewById(R.id.tvTaskDetails);
+            final EditText etDetails = (EditText) convertView.findViewById(R.id.etTaskDetails);
+            Button btnSaveDetails = (Button) convertView.findViewById(R.id.btnSaveTaskDetails);
+
             tv.setText(item.text);
             btnDel.setTextColor(p.textSecondary);
 
@@ -385,15 +409,112 @@ public class TaskEditorActivity extends Activity {
             cb.setChecked(item.done);
             applyStrikethrough(tv, item.done, p);
 
-            // Row click toggles done directly
+            final boolean hasDetails = item.details != null && !item.details.trim().isEmpty();
+
+            if (editingPosition == position) {
+                layoutDetails.setVisibility(View.VISIBLE);
+                arrowView.setArrowColor(p.textSecondary);
+                tvDetails.setVisibility(View.GONE);
+                etDetails.setVisibility(View.VISIBLE);
+                btnSaveDetails.setVisibility(View.VISIBLE);
+
+                etDetails.setBackgroundDrawable(ThemeManager.createBox(p.inputBg, p.btnBorder, 4));
+                etDetails.setTextColor(p.textPrimary);
+                etDetails.setHintTextColor(p.textSecondary);
+                btnSaveDetails.setBackgroundDrawable(ThemeManager.createBox(p.btnBg, p.btnBorder, 4));
+                btnSaveDetails.setTextColor(p.textPrimary);
+
+                if (!etDetails.hasFocus()) {
+                    etDetails.setText(item.details == null ? "" : item.details);
+                    etDetails.setSelection(etDetails.getText().length());
+                    etDetails.requestFocus();
+                    etDetails.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                            if (imm != null) imm.showSoftInput(etDetails, InputMethodManager.SHOW_IMPLICIT);
+                        }
+                    });
+                }
+
+                etDetails.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                    @Override
+                    public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                        if (actionId == EditorInfo.IME_ACTION_DONE ||
+                            (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                            commitDetails(item, position, etDetails);
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+
+                btnSaveDetails.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        commitDetails(item, position, etDetails);
+                    }
+                });
+            } else if (expandedPosition == position && hasDetails) {
+                layoutDetails.setVisibility(View.VISIBLE);
+                arrowView.setArrowColor(p.textSecondary);
+                tvDetails.setVisibility(View.VISIBLE);
+                tvDetails.setText(item.details);
+                tvDetails.setTextColor(p.textSecondary);
+                etDetails.setVisibility(View.GONE);
+                btnSaveDetails.setVisibility(View.GONE);
+
+                tvDetails.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        editingPosition = position;
+                        notifyDataSetChanged();
+                    }
+                });
+            } else {
+                layoutDetails.setVisibility(View.GONE);
+            }
+
+            // Single tap: reveal/hide details if present (or toggle done if no details)
+            // Double tap: open inline arrow editor to add/edit details
             convertView.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    item.done = !item.done;
-                    applyStrikethrough(tv, item.done, p);
-                    notifyDataSetChanged();
-                    updateStats();
-                    save();
+                    long now = System.currentTimeMillis();
+                    if (lastTapPosition == position && (now - lastTapTime) < 320) {
+                        if (pendingTapRunnable != null) {
+                            tapHandler.removeCallbacks(pendingTapRunnable);
+                            pendingTapRunnable = null;
+                        }
+                        lastTapTime = 0;
+                        lastTapPosition = -1;
+                        editingPosition = position;
+                        expandedPosition = position;
+                        notifyDataSetChanged();
+                    } else {
+                        lastTapTime = now;
+                        lastTapPosition = position;
+                        if (pendingTapRunnable != null) {
+                            tapHandler.removeCallbacks(pendingTapRunnable);
+                        }
+                        pendingTapRunnable = new Runnable() {
+                            @Override
+                            public void run() {
+                                if (hasDetails) {
+                                    expandedPosition = (expandedPosition == position) ? -1 : position;
+                                    editingPosition = -1;
+                                    notifyDataSetChanged();
+                                } else {
+                                    item.done = !item.done;
+                                    applyStrikethrough(tv, item.done, p);
+                                    notifyDataSetChanged();
+                                    updateStats();
+                                    save();
+                                }
+                            }
+                        };
+                        tapHandler.postDelayed(pendingTapRunnable, 270);
+                    }
                 }
             });
 
@@ -410,6 +531,10 @@ public class TaskEditorActivity extends Activity {
             btnDel.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (expandedPosition == position) expandedPosition = -1;
+                    else if (expandedPosition > position) expandedPosition--;
+                    if (editingPosition == position) editingPosition = -1;
+                    else if (editingPosition > position) editingPosition--;
                     note.tasks.remove(position);
                     notifyDataSetChanged();
                     updateStats();

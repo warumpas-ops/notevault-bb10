@@ -35,6 +35,9 @@ public class NoteRepository {
                 JSONObject to = new JSONObject();
                 to.put("text", t.text == null ? "" : t.text);
                 to.put("done", t.done);
+                if (t.details != null && !t.details.isEmpty()) {
+                    to.put("details", t.details);
+                }
                 tasks.put(to);
             }
         }
@@ -61,7 +64,10 @@ public class NoteRepository {
             for (int i = 0; i < tasks.length(); i++) {
                 try {
                     JSONObject to = tasks.getJSONObject(i);
-                    note.tasks.add(new TaskItem(to.optString("text", ""), to.optBoolean("done", false)));
+                    note.tasks.add(new TaskItem(
+                            to.optString("text", ""),
+                            to.optBoolean("done", false),
+                            to.optString("details", "")));
                 } catch (Exception ignored) {}
             }
         }
