@@ -93,6 +93,18 @@ class NoteVaultHandler(BaseHTTPRequestHandler):
             self._send_json(notes)
             return
 
+        if path == "/SpaceGrotesk-Regular.ttf":
+            file_path = os.path.join(STATIC_DIR, "SpaceGrotesk-Regular.ttf")
+            if os.path.exists(file_path):
+                with open(file_path, "rb") as f:
+                    content = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "font/ttf")
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+                return
+
         if path == "/icon.png":
             file_path = os.path.join(STATIC_DIR, "icon.png")
             if os.path.exists(file_path):
