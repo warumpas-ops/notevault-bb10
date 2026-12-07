@@ -41,7 +41,14 @@ public class TaskReminderScheduler {
         if (note.notifyMode == null || MODE_OFF.equals(note.notifyMode)) return;
 
         int[] hours = getHoursForMode(note.notifyMode);
-        if (hours.length == 0) return;
+        int customHour = -1;
+        int customMin = 0;
+        if (hours.length == 0) {
+            int[] hm = parseCustomTime(note.notifyMode);
+            if (hm == null) return;
+            customHour = hm[0];
+            customMin = hm[1];
+        }
 
         Calendar base = parseDate(note.dueDate.trim());
         if (base == null) return;
@@ -50,6 +57,21 @@ public class TaskReminderScheduler {
         if (am == null) return;
 
         long now = System.currentTimeMillis();
+        if (customHour >= 0) {
+            Calendar cal = (Calendar) base.clone();
+            cal.set(Calendar.HOUR_OF_DAY, customHour);
+            cal.set(Calendar.MINUTE, customMin);
+            cal.set(Calendar.SECOND, 0);
+            cal.set(Calendar.MILLISECOND, 0);
+
+            long triggerMs = cal.getTimeInMillis();
+            if (triggerMs > now) {
+                PendingIntent pi = buildPendingIntent(ctx, note.id, 0, PendingIntent.FLAG_UPDATE_CURRENT);
+                am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+            }
+            return;
+        }
+
         for (int i = 0; i < hours.length && i < MAX_SLOTS; i++) {
             Calendar cal = (Calendar) base.clone();
             cal.set(Calendar.HOUR_OF_DAY, hours[i]);
@@ -134,10 +156,26 @@ public class TaskReminderScheduler {
         return new SimpleDateFormat("MMM d", Locale.US).format(cal.getTime()).toLowerCase(Locale.US);
     }
 
+    public static int[] parseCustomTime(String mode) {
+        if (mode == null) return null;
+        String m = mode.trim();
+        if (!m.matches("\\d{1,2}:\\d{2}")) return null;
+        try {
+            String[] parts = m.split(":");
+            int h = Integer.parseInt(parts[0]);
+            int min = Integer.parseInt(parts[1]);
+            if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+                return new int[]{h, min};
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     public static String formatNotifyLabel(String mode) {
         if (MODE_MORNING.equals(mode)) return "9am";
         if (MODE_THREE_TIMES.equals(mode)) return "9a·2p·7p";
         if (MODE_EVERY_3H.equals(mode)) return "every 3h";
+        if (parseCustomTime(mode) != null) return mode.trim();
         return "off";
     }
 }

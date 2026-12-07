@@ -3,12 +3,14 @@ package com.notevault.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -25,6 +27,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.TimePicker;
 import android.widget.Toast;
 import java.io.File;
 import java.text.SimpleDateFormat;
@@ -408,11 +411,11 @@ public class TaskEditorActivity extends Activity {
         pingLp.topMargin = 8;
         pingRow.setLayoutParams(pingLp);
 
-        final Button b9am = makeChipButton(p, "9am");
+        final Button bPickTime = makeChipButton(p, "pick");
         final Button b3x = makeChipButton(p, "9a·2p·7p");
         final Button b3h = makeChipButton(p, "every 3h");
         final Button bOff = makeChipButton(p, "off");
-        pingRow.addView(b9am);
+        pingRow.addView(bPickTime);
         pingRow.addView(b3x);
         pingRow.addView(b3h);
         pingRow.addView(bOff);
@@ -434,7 +437,8 @@ public class TaskEditorActivity extends Activity {
                 styleChipButton(p, bPick, isCustom);
                 styleChipButton(p, bNone, d.isEmpty());
 
-                styleChipButton(p, b9am, TaskReminderScheduler.MODE_MORNING.equals(n));
+                boolean isCustomTime = TaskReminderScheduler.parseCustomTime(n) != null;
+                styleChipButton(p, bPickTime, isCustomTime);
                 styleChipButton(p, b3x, TaskReminderScheduler.MODE_THREE_TIMES.equals(n));
                 styleChipButton(p, b3h, TaskReminderScheduler.MODE_EVERY_3H.equals(n));
                 styleChipButton(p, bOff, TaskReminderScheduler.MODE_OFF.equals(n));
@@ -484,8 +488,7 @@ public class TaskEditorActivity extends Activity {
         View.OnClickListener pingClick = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (v == b9am) draftNotify[0] = TaskReminderScheduler.MODE_MORNING;
-                else if (v == b3x) draftNotify[0] = TaskReminderScheduler.MODE_THREE_TIMES;
+                if (v == b3x) draftNotify[0] = TaskReminderScheduler.MODE_THREE_TIMES;
                 else if (v == b3h) draftNotify[0] = TaskReminderScheduler.MODE_EVERY_3H;
                 else if (v == bOff) draftNotify[0] = TaskReminderScheduler.MODE_OFF;
                 if (!TaskReminderScheduler.MODE_OFF.equals(draftNotify[0]) && (draftDue[0] == null || draftDue[0].isEmpty())) {
@@ -494,7 +497,25 @@ public class TaskEditorActivity extends Activity {
                 refreshChips.run();
             }
         };
-        b9am.setOnClickListener(pingClick);
+        bPickTime.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int[] existing = TaskReminderScheduler.parseCustomTime(draftNotify[0]);
+                Calendar now = Calendar.getInstance();
+                int initHour = existing != null ? existing[0] : now.get(Calendar.HOUR_OF_DAY);
+                int initMin = existing != null ? existing[1] : now.get(Calendar.MINUTE);
+                new TimePickerDialog(TaskEditorActivity.this, new TimePickerDialog.OnTimeSetListener() {
+                    @Override
+                    public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
+                        draftNotify[0] = String.format(Locale.US, "%02d:%02d", hourOfDay, minute);
+                        if (draftDue[0] == null || draftDue[0].isEmpty()) {
+                            draftDue[0] = TaskReminderScheduler.todayIso();
+                        }
+                        refreshChips.run();
+                    }
+                }, initHour, initMin, DateFormat.is24HourFormat(TaskEditorActivity.this)).show();
+            }
+        });
         b3x.setOnClickListener(pingClick);
         b3h.setOnClickListener(pingClick);
         bOff.setOnClickListener(pingClick);
