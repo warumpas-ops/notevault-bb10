@@ -13,6 +13,8 @@ public class Note {
     public List<TaskItem> tasks;
     public String audioFileName;
     public String category;
+    public String dueDate;
+    public String notifyMode;
 
     public Note() {
         this.tasks = new ArrayList<>();
@@ -27,6 +29,8 @@ public class Note {
         this.title = "";
         this.content = "";
         this.category = "";
+        this.dueDate = "";
+        this.notifyMode = "off";
     }
 
     public String displayTitle() {

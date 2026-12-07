@@ -29,6 +29,12 @@ public class NoteRepository {
         obj.put("updatedAt", note.updatedAt);
         obj.put("audioFileName", note.audioFileName == null ? "" : note.audioFileName);
         obj.put("category", note.category == null ? "" : note.category);
+        if (note.dueDate != null && !note.dueDate.isEmpty()) {
+            obj.put("dueDate", note.dueDate);
+        }
+        if (note.notifyMode != null && !note.notifyMode.isEmpty() && !"off".equals(note.notifyMode)) {
+            obj.put("notifyMode", note.notifyMode);
+        }
         JSONArray tasks = new JSONArray();
         if (note.tasks != null) {
             for (TaskItem t : note.tasks) {
@@ -59,6 +65,8 @@ public class NoteRepository {
         note.updatedAt = obj.optLong("updatedAt", System.currentTimeMillis());
         note.audioFileName = obj.optString("audioFileName", "");
         note.category = obj.optString("category", "");
+        note.dueDate = obj.optString("dueDate", "");
+        note.notifyMode = obj.optString("notifyMode", "off");
         JSONArray tasks = obj.optJSONArray("tasks");
         if (tasks != null) {
             for (int i = 0; i < tasks.length(); i++) {

@@ -2,12 +2,14 @@ package com.notevault.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,12 +20,16 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
+import android.widget.DatePicker;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Locale;
 
 public class TaskEditorActivity extends Activity {
 
@@ -264,7 +270,7 @@ public class TaskEditorActivity extends Activity {
     }
 
     private void showEditMetaDialog() {
-        ThemeManager.Palette p = ThemeManager.get(storage);
+        final ThemeManager.Palette p = ThemeManager.get(storage);
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("[edit list details]");
 
@@ -288,6 +294,38 @@ public class TaskEditorActivity extends Activity {
         inputCategory.setSingleLine(true);
         layout.addView(inputCategory);
 
+        final String[] pendingDue = new String[]{ note.dueDate == null ? "" : note.dueDate };
+        final String[] pendingNotify = new String[]{
+                (note.notifyMode == null || note.notifyMode.isEmpty()) ? TaskReminderScheduler.MODE_OFF : note.notifyMode
+        };
+
+        final Button btnDueDate = new Button(this);
+        LinearLayout.LayoutParams dueLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        dueLp.topMargin = 14;
+        btnDueDate.setLayoutParams(dueLp);
+        btnDueDate.setAllCaps(false);
+        btnDueDate.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        btnDueDate.setPadding(16, 14, 16, 14);
+        btnDueDate.setTextSize(13f);
+        btnDueDate.setTextColor(p.textPrimary);
+        btnDueDate.setBackgroundDrawable(ThemeManager.createBox(p.btnBg, p.btnBorder, 6));
+        updateDueButtonText(btnDueDate, pendingDue[0], pendingNotify[0]);
+        btnDueDate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDueDatePickerDialog(pendingDue, pendingNotify, new Runnable() {
+                    @Override
+                    public void run() {
+                        updateDueButtonText(btnDueDate, pendingDue[0], pendingNotify[0]);
+                    }
+                });
+            }
+        });
+        layout.addView(btnDueDate);
+
+        FontHelper.apply(layout, this);
         builder.setView(layout);
 
         builder.setPositiveButton("[save]", new DialogInterface.OnClickListener() {
@@ -295,13 +333,210 @@ public class TaskEditorActivity extends Activity {
             public void onClick(DialogInterface dialog, int which) {
                 note.title = inputTitle.getText().toString().trim();
                 note.category = inputCategory.getText().toString().trim();
+                note.dueDate = pendingDue[0];
+                note.notifyMode = pendingNotify[0];
                 updateMetaDisplay();
                 save();
+                TaskReminderScheduler.scheduleForNote(TaskEditorActivity.this, note);
             }
         });
         builder.setNegativeButton("[cancel]", null);
         AlertDialog dialog = builder.create();
         dialog.show();
+    }
+
+    private void updateDueButtonText(Button btn, String dueDate, String notifyMode) {
+        if (dueDate == null || dueDate.trim().isEmpty()) {
+            btn.setText("[due date]  none >");
+        } else {
+            String dayLabel = TaskReminderScheduler.formatDueDateLabel(dueDate);
+            String pingLabel = TaskReminderScheduler.formatNotifyLabel(notifyMode);
+            if ("off".equals(pingLabel)) {
+                btn.setText("[due date]  " + dayLabel + " >");
+            } else {
+                btn.setText("[due date]  " + dayLabel + " · " + pingLabel + " >");
+            }
+        }
+    }
+
+    private void showDueDatePickerDialog(final String[] pendingDue, final String[] pendingNotify, final Runnable onSaved) {
+        final ThemeManager.Palette p = ThemeManager.get(storage);
+        final String[] draftDue = new String[]{ pendingDue[0] };
+        final String[] draftNotify = new String[]{ pendingNotify[0] };
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("[due date & pings]");
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(24, 14, 24, 10);
+
+        final TextView tvDayLabel = new TextView(this);
+        tvDayLabel.setText("day for this list: " + TaskReminderScheduler.formatDueDateLabel(draftDue[0]));
+        tvDayLabel.setTextColor(p.textSecondary);
+        tvDayLabel.setTextSize(12f);
+        root.addView(tvDayLabel);
+
+        LinearLayout dayRow = new LinearLayout(this);
+        dayRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = 8;
+        rowLp.bottomMargin = 14;
+        dayRow.setLayoutParams(rowLp);
+
+        final Button bToday = makeChipButton(p, "today");
+        final Button bTmrw = makeChipButton(p, "tmrw");
+        final Button bPick = makeChipButton(p, "pick");
+        final Button bNone = makeChipButton(p, "none");
+        dayRow.addView(bToday);
+        dayRow.addView(bTmrw);
+        dayRow.addView(bPick);
+        dayRow.addView(bNone);
+        root.addView(dayRow);
+
+        final TextView tvPingLabel = new TextView(this);
+        tvPingLabel.setText("notify during that day: " + TaskReminderScheduler.formatNotifyLabel(draftNotify[0]));
+        tvPingLabel.setTextColor(p.textSecondary);
+        tvPingLabel.setTextSize(12f);
+        root.addView(tvPingLabel);
+
+        LinearLayout pingRow = new LinearLayout(this);
+        pingRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams pingLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pingLp.topMargin = 8;
+        pingRow.setLayoutParams(pingLp);
+
+        final Button b9am = makeChipButton(p, "9am");
+        final Button b3x = makeChipButton(p, "9a·2p·7p");
+        final Button b3h = makeChipButton(p, "every 3h");
+        final Button bOff = makeChipButton(p, "off");
+        pingRow.addView(b9am);
+        pingRow.addView(b3x);
+        pingRow.addView(b3h);
+        pingRow.addView(bOff);
+        root.addView(pingRow);
+
+        final Runnable refreshChips = new Runnable() {
+            @Override
+            public void run() {
+                String d = draftDue[0] == null ? "" : draftDue[0];
+                String n = draftNotify[0] == null ? TaskReminderScheduler.MODE_OFF : draftNotify[0];
+                tvDayLabel.setText("day for this list: " + TaskReminderScheduler.formatDueDateLabel(d));
+                tvPingLabel.setText("notify during that day: " + TaskReminderScheduler.formatNotifyLabel(n));
+
+                boolean isToday = d.equals(TaskReminderScheduler.todayIso());
+                boolean isTmrw = d.equals(TaskReminderScheduler.tomorrowIso());
+                boolean isCustom = !d.isEmpty() && !isToday && !isTmrw;
+                styleChipButton(p, bToday, isToday);
+                styleChipButton(p, bTmrw, isTmrw);
+                styleChipButton(p, bPick, isCustom);
+                styleChipButton(p, bNone, d.isEmpty());
+
+                styleChipButton(p, b9am, TaskReminderScheduler.MODE_MORNING.equals(n));
+                styleChipButton(p, b3x, TaskReminderScheduler.MODE_THREE_TIMES.equals(n));
+                styleChipButton(p, b3h, TaskReminderScheduler.MODE_EVERY_3H.equals(n));
+                styleChipButton(p, bOff, TaskReminderScheduler.MODE_OFF.equals(n));
+            }
+        };
+
+        View.OnClickListener dayClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (v == bToday) {
+                    draftDue[0] = TaskReminderScheduler.todayIso();
+                } else if (v == bTmrw) {
+                    draftDue[0] = TaskReminderScheduler.tomorrowIso();
+                } else if (v == bNone) {
+                    draftDue[0] = "";
+                    draftNotify[0] = TaskReminderScheduler.MODE_OFF;
+                }
+                if (!draftDue[0].isEmpty() && TaskReminderScheduler.MODE_OFF.equals(draftNotify[0])) {
+                    draftNotify[0] = TaskReminderScheduler.MODE_THREE_TIMES;
+                }
+                refreshChips.run();
+            }
+        };
+        bToday.setOnClickListener(dayClick);
+        bTmrw.setOnClickListener(dayClick);
+        bNone.setOnClickListener(dayClick);
+        bPick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Calendar cal = TaskReminderScheduler.parseDate(draftDue[0]);
+                if (cal == null) cal = Calendar.getInstance();
+                new DatePickerDialog(TaskEditorActivity.this, new DatePickerDialog.OnDateSetListener() {
+                    @Override
+                    public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
+                        Calendar picked = Calendar.getInstance();
+                        picked.set(year, month, dayOfMonth);
+                        draftDue[0] = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(picked.getTime());
+                        if (TaskReminderScheduler.MODE_OFF.equals(draftNotify[0])) {
+                            draftNotify[0] = TaskReminderScheduler.MODE_THREE_TIMES;
+                        }
+                        refreshChips.run();
+                    }
+                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show();
+            }
+        });
+
+        View.OnClickListener pingClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (v == b9am) draftNotify[0] = TaskReminderScheduler.MODE_MORNING;
+                else if (v == b3x) draftNotify[0] = TaskReminderScheduler.MODE_THREE_TIMES;
+                else if (v == b3h) draftNotify[0] = TaskReminderScheduler.MODE_EVERY_3H;
+                else if (v == bOff) draftNotify[0] = TaskReminderScheduler.MODE_OFF;
+                if (!TaskReminderScheduler.MODE_OFF.equals(draftNotify[0]) && (draftDue[0] == null || draftDue[0].isEmpty())) {
+                    draftDue[0] = TaskReminderScheduler.todayIso();
+                }
+                refreshChips.run();
+            }
+        };
+        b9am.setOnClickListener(pingClick);
+        b3x.setOnClickListener(pingClick);
+        b3h.setOnClickListener(pingClick);
+        bOff.setOnClickListener(pingClick);
+
+        refreshChips.run();
+        FontHelper.apply(root, this);
+        builder.setView(root);
+
+        builder.setPositiveButton("[ok]", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                pendingDue[0] = draftDue[0];
+                pendingNotify[0] = draftNotify[0];
+                if (onSaved != null) onSaved.run();
+            }
+        });
+        builder.setNegativeButton("[cancel]", null);
+        builder.create().show();
+    }
+
+    private Button makeChipButton(ThemeManager.Palette p, String label) {
+        Button b = new Button(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.leftMargin = 3;
+        lp.rightMargin = 3;
+        b.setLayoutParams(lp);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(11f);
+        b.setPadding(4, 10, 4, 10);
+        styleChipButton(p, b, false);
+        return b;
+    }
+
+    private void styleChipButton(ThemeManager.Palette p, Button b, boolean active) {
+        if (active) {
+            b.setTextColor(p.bg);
+            b.setBackgroundDrawable(ThemeManager.createBox(p.textPrimary, p.textPrimary, 4));
+        } else {
+            b.setTextColor(p.textSecondary);
+            b.setBackgroundDrawable(ThemeManager.createBox(p.btnBg, p.btnBorder, 4));
+        }
     }
 
     @Override
