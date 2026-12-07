@@ -326,9 +326,26 @@ public class MainActivity extends Activity {
             tvPreview.setText(preview);
             tvPreview.setTextColor(p.textSecondary);
 
+            StringBuilder metaLine = new StringBuilder();
+            boolean isDueToday = false;
+            if (note.type == NoteType.TASK && note.dueDate != null && !note.dueDate.trim().isEmpty()) {
+                String dTrim = note.dueDate.trim();
+                isDueToday = dTrim.equals(TaskReminderScheduler.todayIso());
+                String dayLbl = TaskReminderScheduler.formatDueDateLabel(dTrim);
+                String pingLbl = TaskReminderScheduler.formatNotifyLabel(note.notifyMode);
+                metaLine.append("[due: ").append(dayLbl);
+                if (!"off".equals(pingLbl)) {
+                    metaLine.append(" · ").append(pingLbl);
+                }
+                metaLine.append("]");
+            }
             if (note.category != null && !note.category.trim().isEmpty()) {
-                tvCategory.setText("[#" + note.category.trim() + "]");
-                tvCategory.setTextColor(p.textSecondary);
+                if (metaLine.length() > 0) metaLine.append("  ");
+                metaLine.append("[#").append(note.category.trim()).append("]");
+            }
+            if (metaLine.length() > 0) {
+                tvCategory.setText(metaLine.toString());
+                tvCategory.setTextColor(isDueToday ? p.textPrimary : p.textSecondary);
                 tvCategory.setVisibility(View.VISIBLE);
             } else {
                 tvCategory.setVisibility(View.GONE);
