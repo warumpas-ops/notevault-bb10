@@ -72,6 +72,10 @@ public class NoteEditorActivity extends Activity {
         etTitle = (EditText) findViewById(R.id.etTitle);
         etCategory = (EditText) findViewById(R.id.etCategory);
         etContent = (EditText) findViewById(R.id.etContent);
+        VietnameseTelex.Watcher telex = new VietnameseTelex.Watcher();
+        etTitle.addTextChangedListener(telex);
+        etCategory.addTextChangedListener(telex);
+        etContent.addTextChangedListener(telex);
 
         // Apply theme
         ThemeManager.Palette p = ThemeManager.get(storage);

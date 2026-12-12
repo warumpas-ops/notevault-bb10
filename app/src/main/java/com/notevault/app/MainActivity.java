@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         tvStoragePath = (TextView) findViewById(R.id.tvStoragePath);
         searchContainer = (LinearLayout) findViewById(R.id.searchContainer);
         etSearch = (EditText) findViewById(R.id.etSearch);
+        etSearch.addTextChangedListener(new VietnameseTelex.Watcher());
         listNotes = (ListView) findViewById(R.id.listNotes);
         tvEmpty = (TextView) findViewById(R.id.tvEmpty);
         bottomDivider = findViewById(R.id.bottomDivider);
