@@ -84,6 +84,7 @@ public class TaskEditorActivity extends Activity {
         bottomDivider = findViewById(R.id.bottomDivider);
         inlineAddRow = (LinearLayout) findViewById(R.id.inlineAddRow);
         etNewTask = (EditText) findViewById(R.id.etNewTask);
+        etNewTask.addTextChangedListener(new VietnameseTelex.Watcher());
         btnSubmitTask = (Button) findViewById(R.id.btnSubmitTask);
         btnCloseAddRow = (Button) findViewById(R.id.btnCloseAddRow);
 
@@ -282,6 +283,7 @@ public class TaskEditorActivity extends Activity {
         layout.setPadding(24, 16, 24, 8);
 
         final EditText inputTitle = new EditText(this);
+        inputTitle.addTextChangedListener(new VietnameseTelex.Watcher());
         inputTitle.setHint("title (e.g. Groceries)");
         inputTitle.setText(note.title == null ? "" : note.title);
         inputTitle.setTextColor(p.textPrimary);
@@ -290,6 +292,7 @@ public class TaskEditorActivity extends Activity {
         layout.addView(inputTitle);
 
         final EditText inputCategory = new EditText(this);
+        inputCategory.addTextChangedListener(new VietnameseTelex.Watcher());
         inputCategory.setHint("category (optional, e.g. home)");
         inputCategory.setText(note.category == null ? "" : note.category);
         inputCategory.setTextColor(p.textPrimary);
