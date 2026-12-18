@@ -9,6 +9,8 @@ import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -44,6 +46,11 @@ public class NoteEditorActivity extends Activity {
     private EditText etTitle;
     private EditText etCategory;
     private EditText etContent;
+    private LinearLayout lockedHeader;
+    private LinearLayout editableHeaderContainer;
+    private TextView tvLockedTitle;
+    private TextView tvLockedCategory;
+    private boolean isHeaderLocked = false;
     private String originalContent = "";
     private boolean isSaving = false;
     private boolean isStyling = false;
@@ -72,6 +79,10 @@ public class NoteEditorActivity extends Activity {
         etTitle = (EditText) findViewById(R.id.etTitle);
         etCategory = (EditText) findViewById(R.id.etCategory);
         etContent = (EditText) findViewById(R.id.etContent);
+        lockedHeader = (LinearLayout) findViewById(R.id.lockedHeader);
+        editableHeaderContainer = (LinearLayout) findViewById(R.id.editableHeaderContainer);
+        tvLockedTitle = (TextView) findViewById(R.id.tvLockedTitle);
+        tvLockedCategory = (TextView) findViewById(R.id.tvLockedCategory);
 
         // Apply theme
         ThemeManager.Palette p = ThemeManager.get(storage);
@@ -84,6 +95,8 @@ public class NoteEditorActivity extends Activity {
         titleDivider.setBackgroundColor(p.divider);
         categoryDivider.setBackgroundColor(p.divider);
 
+        tvLockedTitle.setTextColor(p.textPrimary);
+        tvLockedCategory.setTextColor(p.textSecondary);
         etTitle.setTextColor(p.textPrimary);
         etTitle.setHintTextColor(p.textSecondary);
         etCategory.setTextColor(p.textSecondary);
@@ -117,6 +130,39 @@ public class NoteEditorActivity extends Activity {
             originalContent = note.content;
             etContent.setText(note.content);
         }
+
+        // Lock title & category into a permanent read-only header for existing notes
+        if (!isNew) {
+            lockHeader();
+        } else {
+            unlockHeader(false);
+        }
+
+        final GestureDetector headerDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                unlockHeader(true);
+                return true;
+            }
+        });
+        lockedHeader.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                headerDetector.onTouchEvent(event);
+                return true;
+            }
+        });
+
+        // Re-lock header if user taps back into note content after editing title/category on an existing note
+        final boolean finalIsExisting = !isNew;
+        etContent.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                if (hasFocus && finalIsExisting && !isHeaderLocked) {
+                    lockHeader();
+                }
+            }
+        });
 
         // Apply visual styling to timestamps (muted subtle gray, smaller size)
         applyTimestampStyling(etContent.getText());
@@ -175,6 +221,33 @@ public class NoteEditorActivity extends Activity {
         });
 
         FontHelper.apply(rootView, this);
+    }
+
+    private void lockHeader() {
+        String title = etTitle.getText() != null ? etTitle.getText().toString().trim() : "";
+        String cat = etCategory.getText() != null ? etCategory.getText().toString().trim() : "";
+        tvLockedTitle.setText(title.isEmpty() ? "untitled" : title);
+        if (cat.isEmpty()) {
+            tvLockedCategory.setVisibility(View.GONE);
+        } else {
+            tvLockedCategory.setText("#" + cat);
+            tvLockedCategory.setVisibility(View.VISIBLE);
+        }
+        editableHeaderContainer.setVisibility(View.GONE);
+        lockedHeader.setVisibility(View.VISIBLE);
+        isHeaderLocked = true;
+    }
+
+    private void unlockHeader(boolean focusTitle) {
+        lockedHeader.setVisibility(View.GONE);
+        editableHeaderContainer.setVisibility(View.VISIBLE);
+        isHeaderLocked = false;
+        if (focusTitle) {
+            etTitle.requestFocus();
+            if (etTitle.getText() != null) {
+                etTitle.setSelection(etTitle.getText().length());
+            }
+        }
     }
 
     private void applyTimestampStyling(Editable s) {

@@ -46,33 +46,73 @@
         android:layout_width="match_parent"
         android:layout_height="1dp" />
 
-    <EditText
-        android:id="@+id/etTitle"
+    <!-- Permanent Read-Only Header (for existing notes; double-tap to edit) -->
+    <LinearLayout
+        android:id="@+id/lockedHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="title"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        android:padding="12dp"
-        android:background="@null"
-        android:singleLine="true"
-        android:inputType="text"/>
+        android:orientation="vertical"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:paddingTop="11dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
 
-    <View
-        android:id="@+id/titleDivider"
-        android:layout_width="match_parent"
-        android:layout_height="1dp" />
+        <TextView
+            android:id="@+id/tvLockedTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end"/>
 
-    <EditText
-        android:id="@+id/etCategory"
+        <TextView
+            android:id="@+id/tvLockedCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:paddingTop="2dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:visibility="gone"/>
+    </LinearLayout>
+
+    <!-- Editable Header (for new notes, or when unlocked via double-tap) -->
+    <LinearLayout
+        android:id="@+id/editableHeaderContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="category (optional)"
-        android:textSize="12sp"
-        android:padding="10dp"
-        android:background="@null"
-        android:singleLine="true"
-        android:inputType="text"/>
+        android:orientation="vertical">
+
+        <EditText
+            android:id="@+id/etTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="title"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:padding="12dp"
+            android:background="@null"
+            android:singleLine="true"
+            android:inputType="text"/>
+
+        <View
+            android:id="@+id/titleDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp" />
+
+        <EditText
+            android:id="@+id/etCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="category (optional)"
+            android:textSize="12sp"
+            android:padding="10dp"
+            android:background="@null"
+            android:singleLine="true"
+            android:inputType="text"/>
+    </LinearLayout>
 
     <View
         android:id="@+id/categoryDivider"
