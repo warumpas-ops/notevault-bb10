@@ -15,6 +15,7 @@ public class StorageManager {
     private static final String KEY_USE_SD = "use_sd";
     private static final String KEY_CUSTOM_PATH = "custom_path";
     private static final String KEY_DARK_THEME = "dark_theme";
+    private static final String KEY_NOTE_TEXT_SIZE = "note_text_size";
 
     private final Context ctx;
 
@@ -34,6 +35,17 @@ public class StorageManager {
 
     public void setDarkTheme(boolean v) {
         prefs().edit().putBoolean(KEY_DARK_THEME, v).commit();
+    }
+
+    public int getNoteTextSize() {
+        int sz = prefs().getInt(KEY_NOTE_TEXT_SIZE, 14);
+        if (sz != 14 && sz != 16 && sz != 18 && sz != 20) return 14;
+        return sz;
+    }
+
+    public void setNoteTextSize(int sp) {
+        if (sp != 14 && sp != 16 && sp != 18 && sp != 20) sp = 14;
+        prefs().edit().putInt(KEY_NOTE_TEXT_SIZE, sp).commit();
     }
 
     public boolean isUseSd() {

@@ -9,6 +9,7 @@ import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -221,6 +222,7 @@ public class NoteEditorActivity extends Activity {
         });
 
         FontHelper.apply(rootView, this);
+        etContent.setTextSize(TypedValue.COMPLEX_UNIT_SP, storage.getNoteTextSize());
     }
 
     private void lockHeader() {

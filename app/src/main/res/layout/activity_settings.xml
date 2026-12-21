@@ -88,6 +88,73 @@
                 android:layout_height="wrap_content"/>
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tvNoteSizeLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Note text size"
+            android:textSize="14sp"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"/>
+
+        <LinearLayout
+            android:id="@+id/noteSizeRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="10dp">
+
+            <Button
+                android:id="@+id/btnSize14"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="14sp"
+                android:textSize="12sp"
+                android:layout_marginRight="6dp"/>
+
+            <Button
+                android:id="@+id/btnSize16"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="16sp"
+                android:textSize="12sp"
+                android:layout_marginRight="6dp"/>
+
+            <Button
+                android:id="@+id/btnSize18"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="18sp"
+                android:textSize="12sp"
+                android:layout_marginRight="6dp"/>
+
+            <Button
+                android:id="@+id/btnSize20"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1"
+                android:text="20sp"
+                android:textSize="12sp"/>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvNoteSizeSample"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Sample note text inside the editor."
+            android:textSize="14sp"
+            android:padding="10dp"
+            android:layout_marginLeft="14dp"
+            android:layout_marginRight="14dp"
+            android:layout_marginBottom="12dp"/>
+
         <View
             android:id="@+id/themeDivider"
             android:layout_width="match_parent"
