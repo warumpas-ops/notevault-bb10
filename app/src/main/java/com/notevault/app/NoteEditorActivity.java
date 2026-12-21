@@ -3,6 +3,8 @@ package com.notevault.app;
 import android.app.Activity;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.Spanned;
 import android.text.TextWatcher;
@@ -52,10 +54,20 @@ public class NoteEditorActivity extends Activity {
     private TextView tvLockedTitle;
     private TextView tvLockedCategory;
     private boolean isHeaderLocked = false;
+    private TextView tvHeaderTitle;
     private String originalContent = "";
+    private String sessionStartContent = "";
+    private String sessionTimestamp = null;
     private boolean isSaving = false;
     private boolean isStyling = false;
     private boolean savedAndClosed = false;
+    private final Handler autoSaveHandler = new Handler(Looper.getMainLooper());
+    private final Runnable autoSaveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            save();
+        }
+    };
 
     private final Pattern patternDate = Pattern.compile("(?m)^\\s*\\[\\s*\\d{1,2}\\s+[A-Za-z]{3,4}\\s*\\]\\s*$");
     private final Pattern patternTime = Pattern.compile("(?m)^\\s*\\d{1,2}:\\d{2}\\s*$");
@@ -70,7 +82,7 @@ public class NoteEditorActivity extends Activity {
 
         View rootView = findViewById(R.id.rootView);
         LinearLayout headerBar = (LinearLayout) findViewById(R.id.headerBar);
-        TextView tvHeaderTitle = (TextView) findViewById(R.id.tvHeaderTitle);
+        tvHeaderTitle = (TextView) findViewById(R.id.tvHeaderTitle);
         Button btnBack = (Button) findViewById(R.id.btnBack);
         Button btnSave = (Button) findViewById(R.id.btnSave);
         View headerDivider = findViewById(R.id.headerDivider);
@@ -129,6 +141,7 @@ public class NoteEditorActivity extends Activity {
 
         if (note.content != null && !note.content.isEmpty()) {
             originalContent = note.content;
+            sessionStartContent = note.content;
             etContent.setText(note.content);
         }
 
@@ -199,6 +212,11 @@ public class NoteEditorActivity extends Activity {
             @Override
             public void afterTextChanged(Editable s) {
                 applyTimestampStyling(s);
+                if (!isStyling) {
+                    if (tvHeaderTitle != null) tvHeaderTitle.setText("[editing...]");
+                    autoSaveHandler.removeCallbacks(autoSaveRunnable);
+                    autoSaveHandler.postDelayed(autoSaveRunnable, 1200);
+                }
             }
         });
 
@@ -287,6 +305,7 @@ public class NoteEditorActivity extends Activity {
 
     private void save() {
         if (note == null || isSaving) return;
+        autoSaveHandler.removeCallbacks(autoSaveRunnable);
         isSaving = true;
         try {
             String title = etTitle.getText().toString().trim();
@@ -297,15 +316,21 @@ public class NoteEditorActivity extends Activity {
                 return;
             }
 
-            currentContent = applyTimestamps(originalContent, currentContent);
+            currentContent = applyTimestamps(sessionStartContent, currentContent);
             note.title = title;
             note.category = cat;
             note.content = currentContent;
 
             repo.save(note);
             originalContent = currentContent;
+            if (tvHeaderTitle != null) {
+                tvHeaderTitle.setText("[saved \u2713]");
+            }
         } catch (Exception e) {
-            Toast.makeText(this, "Error saving: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            if (tvHeaderTitle != null) {
+                tvHeaderTitle.setText("[save error]");
+            }
+            Toast.makeText(this, "Error saving: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             isSaving = false;
         }

@@ -9,8 +9,8 @@ android {
         applicationId 'com.notevault.app'
         minSdkVersion 14
         targetSdkVersion 18
-        versionCode 21
-        versionName '3.1.10'
+        versionCode 22
+        versionName '3.1.11'
     }
 
     signingConfigs {

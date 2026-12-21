@@ -84,19 +84,31 @@ public class NoteRepository {
 
     public void save(Note note) throws Exception {
         note.updatedAt = System.currentTimeMillis();
-        JSONObject obj = toJson(note);
-        File f = storage.noteFile(note.id);
-        FileWriter fw = new FileWriter(f);
-        fw.write(obj.toString());
-        fw.close();
+        saveRaw(note);
     }
 
     public void saveRaw(Note note) throws Exception {
         JSONObject obj = toJson(note);
-        File f = storage.noteFile(note.id);
-        FileWriter fw = new FileWriter(f);
+        File target = storage.noteFile(note.id);
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+        File bak = new File(target.getParentFile(), target.getName() + ".bak");
+
+        FileWriter fw = new FileWriter(tmp);
         fw.write(obj.toString());
+        fw.flush();
         fw.close();
+
+        if (!tmp.exists() || tmp.length() == 0) {
+            throw new Exception("Write verification failed");
+        }
+        if (target.exists()) {
+            if (bak.exists()) bak.delete();
+            target.renameTo(bak);
+        }
+        if (!tmp.renameTo(target)) {
+            StorageManager.copyFile(tmp, target);
+            tmp.delete();
+        }
     }
 
     public Note load(File f) throws Exception {
