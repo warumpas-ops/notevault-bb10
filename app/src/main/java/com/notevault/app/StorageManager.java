@@ -53,9 +53,10 @@ public class StorageManager {
     }
 
     public void setUseSd(boolean v) {
+        File prevDir = notesDir();
         prefs().edit().putBoolean(KEY_USE_SD, v).commit();
-        // Automatically ensure folder exists and migrate notes if toggled
-        notesDir();
+        File nextDir = notesDir();
+        mergeNotesBetweenDirs(prevDir, nextDir);
     }
 
     public String getCustomPath() {
@@ -63,8 +64,10 @@ public class StorageManager {
     }
 
     public void setCustomPath(String path) {
+        File prevDir = notesDir();
         prefs().edit().putString(KEY_CUSTOM_PATH, path).commit();
-        notesDir();
+        File nextDir = notesDir();
+        mergeNotesBetweenDirs(prevDir, nextDir);
     }
 
     /**
@@ -216,37 +219,67 @@ public class StorageManager {
     }
 
     /**
-     * Automatically imports notes from older versions (e.g. from Android/data/... or private files)
-     * into the new NoteVault folder so no existing notes are lost when updating!
+     * Automatically merges missing or newer notes from all known NoteVault folders
+     * (phone storage, SD card, Android/data, internal files) into the active folder
+     * so notes are never lost across updates or storage toggles.
      */
     public void migrateLegacyNotesIfNeeded() {
         try {
             File currentDir = notesDir();
             if (currentDir == null || !currentDir.exists()) return;
 
-            // Check potential older locations
-            File[] legacyDirs = new File[] {
+            File sdRoot = findSdCard();
+            File[] candidateDirs = new File[] {
+                new File(getPhoneStorageRoot(), "NoteVault"),
+                sdRoot != null ? new File(sdRoot, "NoteVault") : null,
                 new File(ctx.getExternalFilesDir(null), "NoteVault"),
                 new File(ctx.getFilesDir(), "NoteVault")
             };
 
-            for (File oldDir : legacyDirs) {
-                if (oldDir != null && oldDir.exists() && !oldDir.getAbsolutePath().equals(currentDir.getAbsolutePath())) {
-                    File[] files = oldDir.listFiles();
-                    if (files != null) {
-                        for (File src : files) {
-                            if (src.isFile() && (src.getName().endsWith(".json") || src.getName().endsWith(".3gp"))) {
-                                File dest = new File(currentDir, src.getName());
-                                if (!dest.exists()) {
-                                    copyFile(src, dest);
-                                }
-                            }
-                        }
-                    }
-                }
+            for (File oldDir : candidateDirs) {
+                mergeNotesBetweenDirs(oldDir, currentDir);
             }
         } catch (Exception e) {
             // Fail silently during background migration check
+        }
+    }
+
+    public void mergeNotesBetweenDirs(File fromDir, File toDir) {
+        if (fromDir == null || toDir == null || !fromDir.exists() || !toDir.exists()) return;
+        if (fromDir.getAbsolutePath().equals(toDir.getAbsolutePath())) return;
+        File[] files = fromDir.listFiles();
+        if (files == null) return;
+
+        for (File src : files) {
+            if (!src.isFile()) continue;
+            String name = src.getName();
+            if (name.endsWith(".json")) {
+                File dest = new File(toDir, name);
+                if (!dest.exists() || readUpdatedAt(src) > readUpdatedAt(dest)) {
+                    copyFile(src, dest);
+                }
+            } else if (name.endsWith(".3gp")) {
+                File dest = new File(toDir, name);
+                if (!dest.exists()) {
+                    copyFile(src, dest);
+                }
+            }
+        }
+    }
+
+    private long readUpdatedAt(File jsonFile) {
+        java.io.BufferedReader br = null;
+        try {
+            br = new java.io.BufferedReader(new java.io.FileReader(jsonFile));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            org.json.JSONObject obj = new org.json.JSONObject(sb.toString());
+            return obj.optLong("updatedAt", jsonFile.lastModified());
+        } catch (Exception e) {
+            return jsonFile.lastModified();
+        } finally {
+            try { if (br != null) br.close(); } catch (Exception ignored) {}
         }
     }
 
