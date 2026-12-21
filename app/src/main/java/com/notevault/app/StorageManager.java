@@ -171,10 +171,13 @@ public class StorageManager {
      */
     public File findSdCard() {
         String[] candidates = {
+            "/accounts/1000/removable/sdcard",
+            "/removable/sdcard",
             System.getenv("SECONDARY_STORAGE"),
             "/storage/sdcard1",
             "/removable_sdcard",
             "/mnt/sdcard1",
+            "/mnt/extSdCard",
             "/mnt/extsd",
             "/storage/extSdCard"
         };
